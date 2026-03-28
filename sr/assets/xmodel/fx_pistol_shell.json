@@ -1,0 +1,18 @@
+{
+    "$schema": "http://openassettools.dev/schema/xmodel.v1.json",
+    "_game": "iw3",
+    "_type": "xmodel",
+    "_version": 2,
+    "flags": 0,
+    "lods": [
+        {
+            "distance": 400.0,
+            "file": "model_export/fx_pistol_shell_lod0.xmodel_bin"
+        },
+        {
+            "distance": 800.0,
+            "file": "model_export/fx_pistol_shell_lod1.xmodel_bin"
+        }
+    ],
+    "type": "rigid"
+}

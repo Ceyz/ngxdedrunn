@@ -1,0 +1,23 @@
+{
+    "$schema": "http://openassettools.dev/schema/xmodel.v1.json",
+    "_game": "iw3",
+    "_type": "xmodel",
+    "_version": 2,
+    "collLod": 1,
+    "flags": 0,
+    "lods": [
+        {
+            "distance": 100.0,
+            "file": "model_export/weapon_parabolic_knife_lod0.xmodel_bin"
+        },
+        {
+            "distance": 350.0,
+            "file": "model_export/weapon_parabolic_knife_lod1.xmodel_bin"
+        },
+        {
+            "distance": 1500.0,
+            "file": "model_export/weapon_parabolic_knife_lod2.xmodel_bin"
+        }
+    ],
+    "type": "rigid"
+}

@@ -1,0 +1,49 @@
+# Local app/tooling
+.claude/
+_codex_debug/
+_codex_map_sync/
+_codex_audit/
+_codex_oat_lab/
+
+# OpenAssetTools generated outputs
+_codex_oat_build/custom_stage/
+_codex_oat_build/image_test/
+_codex_oat_build/verify_dump/
+_codex_oat_build/verify_dump2/
+_codex_oat_build/verify_fixed/
+_codex_oat_build/verify_latest/
+_codex_oat_build/verify_old/
+_codex_oat_build/xm_extract/
+_codex_oat_build/zone_out/
+
+# Runtime mirrors and local state
+mods/
+demos/
+data/downloads/
+data/logs/
+data/maps/
+data/match/leaderboards_*.txt
+data/match/scores_*.txt
+data/match/rotation.txt
+sr/data/players/
+missingasset.csv
+map_validation_results.tsv
+validated_maps.txt
+server_connect.txt
+
+# Backups, builds and binary packages
+*.ff
+*.ff.*
+*.iwd
+*.iwd.*
+*.bak
+
+# Logs and temp files
+*.log
+*.log.*
+*.tmp
+_tmp_server_*.log
+qconsole.log.old
+
+# Map/script backups
+maps/mp_backup_20260321/

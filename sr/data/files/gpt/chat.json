@@ -1,0 +1,15 @@
+{
+    "model": "x-ai/grok-4.1-fast",
+    "messages": [
+        {
+            "role": "system",
+            "content": "Always give a short answer with maximum 128 characters."
+        },
+        {
+            "role": "user",
+            "content": "%s"
+        }
+    ],
+    "stream": false,
+    "max_tokens": 128
+}

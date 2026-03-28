@@ -1,0 +1,11 @@
+#include "ui/menudef.h"
+
+{
+    menuDef
+    {
+        name "ngx_admin_hotkey"
+        rect 0 0 1 1
+        visible 0
+        fullScreen 0
+    }
+}

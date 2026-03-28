@@ -1,0 +1,14 @@
+{
+    "$schema": "http://openassettools.dev/schema/xmodel.v1.json",
+    "_game": "iw3",
+    "_type": "xmodel",
+    "_version": 2,
+    "flags": 0,
+    "lods": [
+        {
+            "distance": 1000000.0,
+            "file": "model_export/plr_terry_zombie_lod0.xmodel_bin"
+        }
+    ],
+    "type": "animated"
+}

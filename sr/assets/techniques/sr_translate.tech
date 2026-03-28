@@ -1,0 +1,17 @@
+{
+	stateMap "default2d";
+
+	vertexShader 3.0 "sr_translate_2fb01cf446"
+    {
+
+	}
+
+	pixelShader 3.0 "sr_translate_2fb01cf446"
+	{
+		colorMapSampler = sampler.resolvedPostSun;
+	}
+
+	vertex.position = code.position;
+	vertex.color[0] = code.color;
+	vertex.texcoord[0] = code.texcoord[0];
+}

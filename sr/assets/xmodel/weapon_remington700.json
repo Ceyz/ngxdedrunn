@@ -1,0 +1,24 @@
+{
+    "$schema": "http://openassettools.dev/schema/xmodel.v1.json",
+    "_game": "iw3",
+    "_type": "xmodel",
+    "_version": 2,
+    "collLod": 2,
+    "flags": 0,
+    "lods": [
+        {
+            "distance": 100.0,
+            "file": "model_export/weapon_remington700_lod0.xmodel_bin"
+        },
+        {
+            "distance": 350.0,
+            "file": "model_export/weapon_remington700_lod1.xmodel_bin"
+        },
+        {
+            "distance": 1500.0,
+            "file": "model_export/weapon_remington700_lod2.xmodel_bin"
+        }
+    ],
+    "physPreset": "weapon_clip_empty",
+    "type": "rigid"
+}

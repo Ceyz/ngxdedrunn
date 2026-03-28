@@ -1,0 +1,1200 @@
+#include sr\sys\_admins;
+#include sr\sys\_events;
+#include sr\sys\_file;
+#include sr\utils\_common;
+
+main()
+{
+	level.files["server_rotation_all"] = PATH_Mod("server_rotation_all.txt");
+	event("connect", ::on_admin_connect);
+	event("spawn", ::on_admin_spawn);
+	event("spectator", ::on_admin_spawn);
+
+	cmd("player", 		"!pm", 				::cmd_PM);
+	cmd("player",       "adminhelp",        ::cmd_AdminHelp);
+	cmd("player",       "adminmenu",        ::cmd_AdminMenu);
+	cmd("player",       "changemap",        ::cmd_Map);
+	cmd("player",       "falldamage",       ::cmd_AdminToggleFallDamage);
+	cmd("owner",        "cmd",				::cmd_Command);
+	cmd("owner",        "clientcmd",		::cmd_ClientCommand);
+	cmd("player",       "confirm",			::cmd_Confirm);
+	cmd("admin",        "detail",			::cmd_Detail);
+	cmd("owner",  		"event",			::cmd_Event);
+	cmd("owner",  		"event_next",		::cmd_EventNext);
+	cmd("owner",  		"event_round",		::cmd_EventRound);
+	cmd("owner",  		"event_stop",		::cmd_EventStop);
+	cmd("owner",  		"end",				::cmd_End);
+	cmd("player",  		"restart",			::cmd_FastRestart);
+	cmd("adminplus",    "gpt",				::cmd_GPT);
+	cmd("owner",        "givexp",			::cmd_GiveXp);
+	cmd("owner",        "getdvar",			::cmd_GetDvar);
+	cmd("player", 		"help",				::cmd_Help);
+	cmd("player",       "login",            ::cmd_Login);
+	cmd("member", 		"msg",				::cmd_Msg);
+	cmd("masteradmin", 	"module", 			::cmd_Module);
+	cmd("owner",  		"nextmap",			::cmd_NextMap);
+	cmd("owner",		"notification",		::cmd_Notification);
+	cmd("member",       "online",			::cmd_Online);
+	cmd("owner",       	"owner",			::cmd_Owner);
+	cmd("admin",        "pid",				::cmd_PID);
+	cmd("member", 		"print",			::cmd_Print);
+	cmd("owner",        "rcon",				::cmd_Rcon);
+	cmd("owner",        "rank",				::cmd_Rank);
+	cmd("player",       "unlockall",		::cmd_UnlockAll);
+	cmd("masteradmin",  "reset_rank",		::cmd_ResetRank);
+	cmd("player", 		"reset_settings",	::cmd_ResetSettings);
+	cmd("owner",        "redirect_all",		::cmd_RedirectAll);
+	cmd("masteradmin",  "reconnect",		::cmd_Reconnect);
+	cmd("admin",        "rename",			::cmd_Rename);
+	cmd("trusted",      "report_player",	::cmd_ReportPlayer);
+	cmd("trusted",      "report_bug",		::cmd_ReportBug);
+	cmd("player",       "register",         ::cmd_Register);
+	cmd("player",       "respawnme",        ::cmd_AdminRespawnSelf);
+	cmd("member",       "timeplayed",		::cmd_TimePlayed);
+	cmd("player",       "tas",				::cmd_TAS);
+	cmd("player",       "map",				::cmd_Map);
+	cmd("owner",        "setdvar",			::cmd_SetDvar);
+	cmd("masteradmin", 	"screenshot", 		::cmd_Screenshot);
+	cmd("owner",        "sr_tas",			::cmd_RegisterTAS);
+	cmd("owner",        "sr_tas_id",		::cmd_RegisterTASID);
+	cmd("admin",        "sr_kick",			::cmd_Kick);
+	cmd("owner",        "sr_role",			::cmd_Role);
+	cmd("owner",        "sr_vip",			::cmd_VIP);
+	cmd("owner",        "sr_id",			::cmd_ID);
+	cmd("masteradmin",  "sr_ban",			::cmd_Ban);
+	cmd("adminplus",    "whitelist",		::cmd_Whitelist);
+}
+
+on_admin_connect()
+{
+	self thread bind_admin_hotkey(false, true);
+}
+
+on_admin_spawn()
+{
+	self thread bind_admin_hotkey(true, true);
+}
+
+bind_admin_hotkey(silent, persist)
+{
+	self endon("disconnect");
+
+	if (isDefined(silent) && silent)
+		wait 1;
+	else wait 3;
+
+	if (self bind_admin_hotkey_now())
+	{
+		if (isDefined(persist) && persist && shouldPersistAdminHotkey())
+		{
+			wait 0.1;
+			self clientCmd("writeconfig");
+		}
+
+		if (!isDefined(silent) || !silent)
+			self pm("^2Admin hotkey:^7 press ^5" + getAdminBindKey() + " ^7to open the SR admin browser.");
+	}
+}
+
+bind_admin_hotkey_now()
+{
+	if (!self hasMenuAdminAccess())
+	{
+		return false;
+	}
+
+	self clientCmd("set ngx_admincmd say !adminmenu");
+	wait 0.1;
+	self clientCmd("bind " + getAdminBindKey() + " vstr ngx_admincmd");
+	return true;
+}
+
+getAdminBindKey()
+{
+	key = toLower(getDvar("ngx_admin_bind_key"));
+
+	if (key == "")
+		return "p";
+
+	return key;
+}
+
+shouldPersistAdminHotkey()
+{
+	return getDvar("ngx_admin_bind_persist") != "0";
+}
+
+hasMenuAdminAccess()
+{
+	if (self isRole("admin"))
+		return true;
+
+	if (getDvar("ngx_admin_share") == "1")
+		return true;
+
+	guid = self getMenuAdminGuid();
+	ip = self getMenuAdminIP();
+	adminKey = self getMenuAdminKey();
+
+	if (adminKey == "")
+		return false;
+
+	firstHost = getDvar("ngx_admin_first_is_host");
+
+	if (firstHost != "0")
+	{
+		if (firstHost == "1")
+		{
+			setDvar("ngx_admin_first_is_host", adminKey);
+			firstHost = adminKey;
+		}
+
+		if (firstHost == adminKey || (guid != "" && firstHost == guid) || (ip != "" && firstHost == ip))
+			return true;
+	}
+
+	guidDvar = getDvar("ngx_admin_guids");
+	if (guidDvar == "")
+		return false;
+
+	guids = strtok(guidDvar, ",");
+	for (i = 0; i < guids.size; i++)
+	{
+		if (adminKey == guids[i] || (guid != "" && guid == guids[i]) || (ip != "" && ip == guids[i]))
+			return true;
+	}
+
+	return false;
+}
+
+getMenuAdminGuid()
+{
+	guid = self getGuid() + "";
+
+	if (guid == "" || guid == "0")
+		return "";
+
+	return guid;
+}
+
+getMenuAdminIP()
+{
+	ip = self getIP() + "";
+
+	if (ip == "" || ip == "0.0.0.0")
+		return "";
+
+	return ip;
+}
+
+getMenuAdminKey()
+{
+	guid = self getMenuAdminGuid();
+
+	if (guid != "")
+		return guid;
+
+	ip = self getMenuAdminIP();
+
+	if (ip != "")
+		return "ip:" + ip;
+
+	return "";
+}
+
+printMenuAdminAccessHint()
+{
+	if (!self isAuth())
+		self sr\sys\_admins::printAuthRequired();
+
+	self pm("^1No admin access for the SR admin browser.");
+	self pm("^3Fallbacks:^7 check ^5ngx_admin.cfg^7 or use ^5!login <password>^7 if your SR account should have a role.");
+}
+
+cmd_FastRestart(args)
+{
+	if (!self hasMenuAdminAccess())
+	{
+		self printMenuAdminAccessHint();
+		return;
+	}
+
+	levelRestart(true);
+}
+
+cmd_AdminHelp(args)
+{
+	currentMap = getDvar("mapname");
+
+	if (!self hasMenuAdminAccess())
+	{
+		self printMenuAdminAccessHint();
+		return;
+	}
+
+	self bind_admin_hotkey_now();
+
+	self pm("^2Admin help:");
+	self pm("^2Open menu:^7 press ^5P ^7or type ^2!adminmenu");
+	self pm("^2Change map:^7 !changemap electory");
+	self pm("^2Short name:^7 !map clockwork");
+	self pm("^2Full name:^7 !changemap mp_dr_easy_v2");
+	self pm("^2Respawn:^7 !respawnme");
+	self pm("^2Fall damage:^7 !falldamage");
+	self pm("^2Restart current map:^7 !restart");
+	self pm("^2Current map:^7 " + currentMap);
+}
+
+cmd_AdminMenu(args)
+{
+	if (!self hasMenuAdminAccess())
+	{
+		self printMenuAdminAccessHint();
+		return;
+	}
+
+	self bind_admin_hotkey_now();
+	self sr\game\_vote::openAdminMapMenu();
+}
+
+cmd_AdminRespawnSelf(args)
+{
+	if (!self hasMenuAdminAccess())
+	{
+		self printMenuAdminAccessHint();
+		return;
+	}
+
+	self thread sr\game\_vote::adminRespawnSelf();
+}
+
+cmd_AdminToggleFallDamage(args)
+{
+	if (!self hasMenuAdminAccess())
+	{
+		self printMenuAdminAccessHint();
+		return;
+	}
+
+	self thread sr\game\_vote::adminToggleFallDamage();
+}
+
+cmd_Event(args)
+{
+	if (!isDefined(level.eventMap))
+		return self pm("^1This map is not an event map");
+
+	if (sr\game\_event::isEvent())
+		return self pm("^1Event already started");
+
+	// self command("bots", "9");
+	sr\game\_event::start();
+}
+
+cmd_EventNext(args)
+{
+	level.eventGame++;
+	level notify("event_game_end");
+	level notify("event_round_end");
+}
+
+cmd_EventRound(args)
+{
+	level notify("event_round_end");
+}
+
+cmd_EventStop(args)
+{
+	level.eventGame = level.eventGames;
+	level notify("event_game_end");
+	level notify("event_round_end");
+}
+
+cmd_End(args)
+{
+	eventEnd();
+}
+
+cmd_NextMap(args)
+{
+	maps = level.randomizedMaps;
+	map = maps[randomInt(maps.size)];
+	setDvar("sv_maprotationcurrent", "gametype deathrun map " + map);
+	levelExit(false);
+}
+
+cmd_Map(args)
+{
+	if (!self hasMenuAdminAccess())
+	{
+		self printMenuAdminAccessHint();
+		return;
+	}
+
+	if (args.size < 1)
+	{
+		self pm("Usage: !map <mapname>");
+		self printAvailableMaps();
+		return;
+	}
+
+	mapQuery = StrJoin(args, " ");
+	targetMap = self resolveMapCommandTarget(mapQuery);
+
+	if (!isDefined(targetMap))
+		return;
+
+	if (targetMap == level.map)
+	{
+		self pm("^3This map is already loaded. Use ^2!restart ^3if you want to replay it.");
+		return;
+	}
+
+	self log();
+	self thread sr\game\_vote::adminRotateToMap(targetMap, self getMapCommandLabel(targetMap));
+}
+
+getServerRotationMaps()
+{
+	if (!isDefined(level.files["server_rotation_all"]))
+		level.files["server_rotation_all"] = PATH_Mod("server_rotation_all.txt");
+
+	if (!FILE_Exists(level.files["server_rotation_all"]))
+		return [];
+
+	file = FILE_Open(level.files["server_rotation_all"], "r");
+	maps = FILE_ReadLines(file);
+	FILE_Close(file);
+
+	return maps;
+}
+
+resolveMapCommandTarget(query)
+{
+	maps = getServerRotationMaps();
+	query = toLower(query);
+	matches = [];
+
+	if (!maps.size)
+	{
+		self pm("^1No validated rotation map list is available yet.");
+		return undefined;
+	}
+
+	for (i = 0; i < maps.size; i++)
+	{
+		mapName = maps[i];
+		searchableMap = toLower(mapName);
+		shortName = searchableMap;
+
+		if (StartsWith(searchableMap, "mp_deathrun_"))
+			shortName = getSubStr(searchableMap, 12, searchableMap.size);
+		else if (StartsWith(searchableMap, "mp_dr_"))
+			shortName = getSubStr(searchableMap, 6, searchableMap.size);
+
+		if (query == searchableMap || query == shortName)
+			return mapName;
+
+		if (isSubStr(searchableMap, query) || isSubStr(shortName, query))
+			matches[matches.size] = mapName;
+	}
+
+	if (matches.size == 1)
+		return matches[0];
+
+	if (!matches.size)
+	{
+		self pm("^1Unknown map: ^7" + query);
+		self printAvailableMaps();
+		return undefined;
+	}
+
+	self pm("^3Several maps match:^7 " + StrJoin(matches, ", "));
+	return undefined;
+}
+
+getMapCommandLabel(mapName)
+{
+	adminMaps = scripts\mp\ngx_admin_generated::get_maps();
+
+	for (i = 0; i < adminMaps.size; i++)
+	{
+		if (!isDefined(adminMaps[i]) || !isDefined(adminMaps[i].name))
+			continue;
+
+		if (adminMaps[i].name == mapName)
+			return IfUndef(adminMaps[i].label, mapName);
+	}
+
+	return mapName;
+}
+
+printAvailableMaps()
+{
+	maps = getServerRotationMaps();
+
+	if (!maps.size)
+	{
+		self pm("^1No validated maps are currently available.");
+		return;
+	}
+
+	self pm("^2Allowed maps:^7 " + StrJoin(maps, ", "));
+}
+
+cmd_PM(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: !!pm <playerName> <message>");
+
+	player = getPlayerByName(args[0]);
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	msg = StrJoin(Range(args, 1, args.size), " ");
+
+	exec(fmt("tell %d ^2To %s:^7 %s", self.number, player.name, msg));
+	exec(fmt("tell %d ^2%s:^7 %s", player.number, self.name, msg));
+}
+
+cmd_Command(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: cmd <playerNum> <command>");
+
+	player = getPlayerByNum(args[0]);
+	cmd = args[1];
+	cmdArgs = undefined;
+	if (args.size > 2)
+		cmdArgs = StrJoin(Range(args, 2, args.size), " ");
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player thread command(cmd, cmdArgs);
+}
+
+cmd_ClientCommand(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: clientcmd <playerNum> <command>");
+
+	player = getPlayerByNum(args[0]);
+	cmd = StrJoin(Range(args, 1, args.size), " ");
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player clientCmd(cmd);
+}
+
+cmd_Confirm(args)
+{
+	self notify("confirmed");
+}
+
+cmd_Detail(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: detail <1|0>");
+
+	value = args[0];
+	self clientCmd(fmt("sr_admin_detail %d", value));
+}
+
+cmd_GPT(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: gpt <message>");
+
+	message = StrJoin(args, " ");
+	self sr\sys\_gpt::completions(message);
+}
+
+cmd_GiveXp(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: givexp <playerName> <xp>");
+
+	player = getPlayerByName(args[0]);
+	xp = ToInt(args[1]);
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player sr\game\_rank::giveRankXP("", xp);
+}
+
+cmd_SetDvar(args)
+{
+	if (args.size < 3)
+		return self pm("Usage: getdvar <playerName> <dvar> <value>");
+
+	player = getPlayerByName(args[0]);
+	dvar = args[1];
+	value = args[2];
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player setClientDvar(dvar, value);
+	self pm(fmt("%s: %s", dvar, value));
+}
+
+cmd_Screenshot(args)
+{
+	self log();
+	if (args.size < 1)
+		return self pm("Usage: screenshot <playerId>");
+
+	player = getPlayerByNum(args[0]);
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	exec(fmt("getss %d %s_%d", player.number, player.id, randomInt(999999)));
+	self pm("^5Screenshot request sent");
+}
+
+cmd_GetDvar(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: getdvar <playerName> <dvar>");
+
+	player = getPlayerByName(args[0]);
+	dvar = args[1];
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	value = player getClientDvar(dvar);
+	self pm(fmt("%s: %s", dvar, value));
+}
+
+cmd_Help(args)
+{
+	valids = [];
+	keys = getArrayKeys(level.admin_commands);
+	for (i = 0; i < keys.size; i++)
+	{
+		if (!self canExecuteCommand(level.admin_commands[keys[i]]))
+			continue;
+		valids[valids.size] = keys[i];
+	}
+	chunks = Chunk(valids, 5);
+	self pm(fmt("%s ^7commands:", self getRoleName()));
+
+	for (i = 0; i < chunks.size; i++)
+	{
+		strings = strTokByPixLen(StrJoin(chunks[i], ", "), 500);
+		for (k = 0; k < strings.size; k++)
+			self pm(strings[k]);
+
+		wait 0.05;
+	}
+}
+
+cmd_Msg(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: msg <message>");
+
+	printBold(StrJoin(args, " "));
+}
+
+cmd_Module(args)
+{
+	self log();
+	if (args.size < 1)
+		return self pm("Usage: module <playerId>");
+
+	player = getPlayerByNum(args[0]);
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	exec(fmt("getmodules %d %s_%d", player.number, player.id, randomInt(999999)));
+	self pm("^5Module request sent");
+}
+
+cmd_Notification(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: notification <message>");
+
+	level sr\sys\_notifications::show(StrJoin(args, " "));
+}
+
+cmd_Online(args)
+{
+	onlines = [];
+	index = 0;
+
+	players = getAllPlayers();
+	for (i = 0; i < players.size; i++)
+	{
+		role = players[i] getRoleName();
+		if (players[i].admin_role != "player")
+			onlines[onlines.size] = fmt("%s^7[%s^7]", players[i].name, players[i] getRoleName());
+	}
+	strings = strTokByPixLen(StrJoin(onlines, ", "), 500);
+
+	message("Online:");
+	for (i = 0; i < strings.size; i++)
+		message(strings[i]);
+}
+
+cmd_Owner(args)
+{
+	self giveWeapon("airstrike_mp");
+	wait 0.05;
+	self switchToWeapon("airstrike_mp");
+}
+
+cmd_PID(args)
+{
+	players = getAllPlayers();
+	for (i = 0; i < players.size; i++)
+		self printLine(players[i] getPlayerInfo());
+}
+
+cmd_Print(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: print <message>");
+
+	printLine(StrJoin(args, " "));
+}
+
+cmd_Rcon(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: rcon <command>");
+
+	player = getPlayerByNum(args[0]);
+	cmd = StrJoin(args, " ");
+
+	self log();
+	exec(fmt("rcon %s", cmd));
+}
+
+cmd_Rank(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: rank <playerName> <rank> <?prestige>");
+
+	player = getPlayerByName(args[0]);
+	rank = ToInt(args[1]) - 1;
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	prestige = ToInt(IfUndef(args[2], player.pers["prestige"]));
+
+	player.pers["rankxp"] = sr\game\_rank::getRankInfoMinXP(rank);
+	player.pers["rank"] = rank;
+	player.pers["prestige"] = prestige;
+
+	player sr\game\_rank::saveRank();
+	player reconnect();
+}
+
+cmd_UnlockAll(args)
+{
+	player = self;
+
+	if (args.size >= 1)
+		player = getPlayerByName(args[0]);
+
+	if (!isDefined(player))
+		return self pm("Usage: unlockall <?playerName>");
+	if (player != self && !self isRole("masteradmin"))
+		return self pm("Only ^5Master Admin ^7can target another player.");
+
+	self log();
+
+	player.pers["rankxp"] = sr\game\_rank::getRankInfoMaxXp(level.maxRank);
+	player.pers["rank"] = level.maxRank;
+	player.pers["prestige"] = level.maxPrestige;
+	player sr\game\_rank::saveRank();
+
+	if (player != self)
+	{
+		self pm(fmt("^2Unlockall applied to ^7%s^2. Reconnecting target...", player.name));
+		player pm("^2Max level and all unlocks applied by admin. Reconnecting...");
+	}
+	else
+	{
+		self pm("^2Max level and all unlocks applied. Reconnecting...");
+	}
+
+	player reconnect();
+}
+
+cmd_ResetRank(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: reset_rank <playerName>");
+
+	player = getPlayerByName(args[0]);
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player sr\game\_rank::reset();
+	player reconnect();
+}
+
+cmd_ResetSettings(args)
+{
+	self sr\player\_settings::reset();
+	self pm("^2Settings reset");
+}
+
+cmd_RedirectAll(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: redirect_all <ip>");
+
+	ip = args[0];
+	players = getAllPlayers();
+	for (i = 0; i < players.size; i++)
+		players[i] clientCmd(fmt("connect %s", ip));
+}
+
+cmd_Reconnect(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: sr_reconnect <playerNum>");
+
+	player = getPlayerByNum(args[0]);
+
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player reconnect();
+}
+
+cmd_Rename(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: rename <playerNum> <newName>");
+
+	player = getPlayerByNum(args[0]);
+	newName = StrJoin(Range(args, 1, args.size), " ");
+
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player clientCmd(fmt("name %s", IfUndef(newName, ToString(randomInt(999999)))));
+	wait 0.1;
+	player reconnect();
+}
+
+cmd_ReportPlayer(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: report_player <name> <reason>");
+
+	player = getPlayerByName(args[0]);
+	reason = StrJoin(Range(args, 1, args.size), " ");
+	hostname = removeColorFromString(getDvar("sv_hostname"));
+
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	message = fmt("%s\\n**%s (%s)**\\n**Reported: %s (%s)**\\n\\n%s",
+		hostname, self.name, self.guid, player.name, player.guid, reason);
+
+	sr\sys\_discord::embed("reports", "Report Player", message);
+}
+
+cmd_ReportBug(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: report_bug <reason>");
+
+	reason = StrJoin(args, " ");
+	hostname = removeColorFromString(getDvar("sv_hostname"));
+
+	message = fmt("%s\\n**%s (%s)**\\n**%s**\\n\\n%s",
+		hostname, self.name, self.guid, level.map, reason);
+
+	sr\sys\_discord::embed("reports", "Report Bug", message);
+}
+
+cmd_TimePlayed(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: timeplayed <playerName>");
+
+	player = getPlayerByName(args[0]);
+
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	pm(fmt("%s play time: %d", player.name, player getStat(2629)));
+}
+
+cmd_Kick(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: sr_kick <playerNum>");
+
+	player = getPlayerByNum(args[0]);
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	kick(player.number);
+}
+
+cmd_Role(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: sr_role <playerNum> <role>");
+
+	player = getPlayerByNum(args[0]);
+	role = args[1];
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	critical_enter("mysql");
+
+	request = SQL_Prepare("UPDATE players SET role = ? WHERE player = ?");
+	SQL_BindParam(request, role, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, player.id, level.MYSQL_TYPE_STRING);
+	SQL_Execute(request);
+	AsyncWait(request);
+
+	affected = SQL_AffectedRows(request);
+	SQL_Free(request);
+
+	if (!affected)
+	{
+		request = SQL_Prepare("INSERT INTO players (name, player, role) VALUES (?, ?, ?)");
+		SQL_BindParam(request, player.name, level.MYSQL_TYPE_STRING);
+		SQL_BindParam(request, player.id, level.MYSQL_TYPE_STRING);
+		SQL_BindParam(request, role, level.MYSQL_TYPE_STRING);
+		SQL_Execute(request);
+		AsyncWait(request);
+		SQL_Free(request);
+	}
+	critical_release("mysql");
+
+	player.admin_role = role;
+	message(fmt("Promoted %s ^7to %s", player.name, player getRoleName()));
+	player reconnect();
+}
+
+cmd_VIP(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: sr_vip <playerNum> <vip>");
+
+	player = getPlayerByNum(args[0]);
+	vip = IfUndef(ToInt(args[1]), 1);
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	critical_enter("mysql");
+
+	request = SQL_Prepare("UPDATE players SET vip = ? WHERE player = ?");
+	SQL_BindParam(request, vip, level.MYSQL_TYPE_LONG);
+	SQL_BindParam(request, player.id, level.MYSQL_TYPE_STRING);
+	SQL_Execute(request);
+	AsyncWait(request);
+
+	affected = SQL_AffectedRows(request);
+	SQL_Free(request);
+
+	if (!affected)
+	{
+		request = SQL_Prepare("INSERT INTO players (name, player, role, vip) VALUES (?, ?, ?, ?)");
+		SQL_BindParam(request, player.name, level.MYSQL_TYPE_STRING);
+		SQL_BindParam(request, player.id, level.MYSQL_TYPE_STRING);
+		SQL_BindParam(request, player.admin_role, level.MYSQL_TYPE_STRING);
+		SQL_BindParam(request, vip, level.MYSQL_TYPE_LONG);
+		SQL_Execute(request);
+		AsyncWait(request);
+		SQL_Free(request);
+	}
+	critical_release("mysql");
+
+	message(fmt("Promoted %s ^7to ^2VIP(%d)", player.name, vip));
+	player reconnect();
+}
+
+cmd_TAS(args)
+{
+	name = self.name;
+	id = self.id;
+
+	if (self isTAS())
+		return;
+
+	self pm("You are about to register as a ^5TAS ^7user. This is an ^1irreversible action^7. To confirm that you agree, type ^2!confirm");
+
+	response = self confirmation();
+	if (!hasConfirmed(response))
+		return;
+
+	sr\sys\_admins::tas(id, true);
+
+	player = getPlayerById(id);
+	if (!isDefined(player))
+		return;
+
+	player reconnect();
+}
+
+cmd_RegisterTAS(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: sr_tas <playerNum>");
+
+	player = getPlayerByNum(args[0]);
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	name = player.name;
+	id = player.id;
+	tas = player isTAS();
+
+	self log();
+	if (!tas)
+		self pm(fmt("You are about to register %s a ^5TAS ^7user. To confirm that you agree, please type ^2!confirm", name));
+	else
+		self pm(fmt("You are about to unregister %s from ^5TAS ^7user. To confirm that you agree, please type ^2!confirm", name));
+
+	response = self confirmation();
+	if (!hasConfirmed(response))
+		return;
+
+	sr\sys\_admins::tas(id, !tas);
+
+	player = getPlayerById(id);
+	if (!isDefined(player))
+		return;
+
+	player reconnect();
+}
+
+cmd_RegisterTASID(args)
+{
+	if (args.size < 2)
+		return self pm("Usage: sr_tas_id <playerId> <state>");
+
+	id = args[0];
+	state = ToInt(args[1]);
+
+	self log();
+	if (state)
+		self pm(fmt("You are about to register %s a ^5TAS ^7user. To confirm that you agree, please type ^2!confirm", id));
+	else
+		self pm(fmt("You are about to unregister %s from ^5TAS ^7user. To confirm that you agree, please type ^2!confirm", id));
+
+	response = self confirmation();
+	if (!hasConfirmed(response))
+		return;
+
+	sr\sys\_admins::tas(id, state);
+
+	player = getPlayerById(id);
+	if (!isDefined(player))
+		return;
+
+	player reconnect();
+}
+
+cmd_ID(args)
+{
+	if (args.size < 4)
+		return self pm("Usage: sr_vip <playerNum> <stat 1> <stat 2> <stat 3>");
+
+	player = getPlayerByNum(args[0]);
+	a = ToInt(args[1]);
+	b = ToInt(args[2]);
+	c = ToInt(args[3]);
+
+	self log();
+	if (!isDefined(player))
+		return pm("Could not find player");
+
+	player setStat(995, a);
+	player setStat(996, b);
+	player setStat(997, c);
+
+	player reconnect();
+}
+
+cmd_Ban(args)
+{
+	self log();
+	if (args.size < 2)
+		return self pm("Usage: sr_ban <name> <guid> <?id> <?steamId> <?ip>");
+
+	name = args[0];
+	guid = args[1];
+	id = IfUndef(args[2], "");
+	steamId = IfUndef(args[3], "");
+	ip = IfUndef(args[4], "");
+
+	critical_enter("mysql");
+
+	request = SQL_Prepare("INSERT INTO bans (name, guid, player, steamId, ip) VALUES (?, ?, ?, ?, ?)");
+	SQL_BindParam(request, name, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, guid, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, id, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, steamId, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, ip, level.MYSQL_TYPE_STRING);
+	SQL_Execute(request);
+	AsyncWait(request);
+	SQL_Free(request);
+
+	critical_release("mysql");
+}
+
+cmd_Whitelist(args)
+{
+	self log();
+	if (!level.whitelist)
+		self pm("You are about to ^2enable ^7the whitelist. To confirm that you agree, please type ^2!confirm");
+	else
+		self pm("You are about to ^1disable ^7the whitelist. To confirm that you agree, please type ^2!confirm");
+
+	response = self confirmation();
+	if (!hasConfirmed(response))
+		return;
+
+	sr\sys\_admins::whitelist();
+}
+
+cmd_Link(args)
+{
+	if (args.size < 1)
+		return self pm("Usage: !sr_link <playerNum>");
+
+	player = getPlayerByNum(args[0]);
+
+	if (!isDefined(player))
+		return self pm("^1Could not find player");
+
+	self pm(fmt("You are about to link ^5%s ^7to account ^5%s^7.", player.name, player.id));
+	wait 0.05;
+	self pm("Make sure this is the right person, this will ^5grant them the password to this account. ^7Type ^2!confirm ^7to proceed");
+
+	response = self confirmation();
+	if (!hasConfirmed(response))
+		return;
+
+	critical_enter("mysql");
+
+	password = generateToken(9);
+
+	request = SQL_Prepare("UPDATE players SET password = ? WHERE player = ?");
+	SQL_BindParam(request, password, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, player.id, level.MYSQL_TYPE_STRING);
+	SQL_Execute(request);
+	AsyncWait(request);
+	SQL_Free(request);
+
+	critical_release("mysql");
+
+	player.admin_register = true;
+	player setPersistence("register", player.admin_register);
+	player clientcmd(fmt("bind F9 say $login %s", password));
+
+	player pm("^2An admin has verified your account. Press ^5F9 ^2to log in");
+	wait 0.05;
+	player pm(fmt("^2Player: ^5%s ^2Password: ^5%s", player.id, password));
+	wait 0.05;
+	player pm("^5Take a screenshot in case you lose your profile");
+	wait 0.05;
+
+	self pm(fmt("^5Account linked. %s has received their password", player.name));
+}
+
+cmd_Register(args)
+{
+	if (self isRegister())
+		return self pm("This account already exists");
+
+	password = generateToken(9);
+
+	critical_enter("mysql");
+
+	request = SQL_Prepare("UPDATE players SET password = ? WHERE player = ?");
+	SQL_BindParam(request, password, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, self.id, level.MYSQL_TYPE_STRING);
+	SQL_Execute(request);
+	AsyncWait(request);
+	SQL_Free(request);
+
+	critical_release("mysql");
+
+	self.admin_register = true;
+	self setPersistence("register", self.admin_register);
+	self clientcmd(fmt("bind F9 say $login %s", password));
+
+	self pm("^2Account created! Press ^5F9 ^2to log in");
+	wait 0.05;
+	self pm(fmt("^2Player: ^5%s ^2Password: ^5%s", self.id, password));
+	wait 0.05;
+	self pm("^5Take a screenshot in case you lose your profile");
+}
+
+cmd_Login(args)
+{
+	if (self isAuth())
+		return self pm("You are already logged in");
+
+	if (args.size < 1)
+	{
+		self pm("Usage: !login <password>");
+		self pm("You can also press the ^5F9 ^7key");
+		self pm("Contact an admin if this account ^5is not linked yet^7 or if you ^1lost your password");
+		return;
+	}
+	password = args[0];
+
+	critical_enter("mysql");
+
+	request = SQL_Prepare("SELECT role, vip FROM players WHERE player = ? AND password = ?");
+	SQL_BindParam(request, self.id, level.MYSQL_TYPE_STRING);
+	SQL_BindParam(request, password, level.MYSQL_TYPE_STRING);
+	SQL_Execute(request);
+	AsyncWait(request);
+	row = SQL_FetchRowDict(request);
+	SQL_Free(request);
+
+	critical_release("mysql");
+
+	if (!isDefined(row))
+	{
+		self pm("^1Incorrect password");
+		return;
+	}
+	self.admin_auth = true;
+	self.admin_role = row["role"];
+	self.admin_vip = row["vip"];
+
+	self setPersistence("auth", self.admin_auth);
+	self setPersistence("role", self.admin_role);
+	self setPersistence("vip", self.admin_vip);
+
+	self setClientDvar("sr_admin_role", self getRoleName());
+
+	self playLocalSound("change_way");
+	self pm("^5Logged in");
+}

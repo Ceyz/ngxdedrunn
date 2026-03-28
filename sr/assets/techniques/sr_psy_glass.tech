@@ -1,0 +1,17 @@
+{
+	stateMap "default2d";
+
+	vertexShader 3.0 "sr_psy_glass_11d46ca201"
+    {
+
+	}
+
+	pixelShader 3.0 "sr_psy_glass_11d46ca201"
+	{
+		colorMapSampler = sampler.resolvedPostSun;
+	}
+
+	vertex.position = code.position;
+	vertex.color[0] = code.color;
+	vertex.texcoord[0] = code.texcoord[0];
+}
